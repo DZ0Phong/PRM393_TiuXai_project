@@ -82,8 +82,14 @@ void main() {
         ),
       ),
     );
-    expect(find.text('3 mặt Hươu'), findsOneWidget);
-    await tester.tap(find.text('3 mặt Hươu'));
+    final deer = find.widgetWithText(ChoiceChip, 'Hươu');
+    expect(deer, findsNWidgets(3));
+    expect(tester.widget<ChoiceChip>(deer.first).onSelected, isNull);
+    expect(
+      tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+      isNull,
+    );
+    await tester.tap(deer.first);
     expect(chosen, isNull);
   });
 
@@ -108,7 +114,7 @@ void main() {
           ),
         ),
       );
-      expect(find.textContaining('Tài: 2 người · 3000 điểm'), findsOneWidget);
+      expect(find.textContaining('Tài: 2 người · 3.000 VNĐ'), findsOneWidget);
       await tester.tap(find.text('Xỉu thắng'));
       expect(chosen?.result, [2, 3, 4]);
     },

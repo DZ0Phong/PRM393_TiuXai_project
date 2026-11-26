@@ -438,47 +438,6 @@ class _CardTableScreenState extends State<CardTableScreen> {
               ),
           ],
         ),
-        bottomNavigationBar: widget.game == 'poker' || widget.game == 'ba_cay'
-            ? NavigationBar(
-                backgroundColor: const Color(0xff0b0e14),
-                indicatorColor: const Color(0x33ffc174),
-                selectedIndex: 1,
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.view_carousel),
-                    label: 'Lobby',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.style),
-                    label: 'Arena',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.analytics),
-                    label: 'Cầu Road',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.military_tech),
-                    label: 'VIP Vault',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.admin_panel_settings),
-                    label: 'Rank',
-                  ),
-                ],
-                onDestinationSelected: (index) {
-                  if (index == 0) {
-                    Navigator.of(context).maybePop();
-                  }
-                  if (index > 1) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Mục này đang ở chế độ giao diện VNĐ mô phỏng.'),
-                      ),
-                    );
-                  }
-                },
-              )
-            : null,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
@@ -1244,7 +1203,9 @@ class _CardTableScreenState extends State<CardTableScreen> {
             const Divider(height: 32),
             Text('Kết quả', style: Theme.of(context).textTheme.titleMedium),
             Text('Người thắng: ${cardWinners(table['winners'])}'),
-            Text('Pot: ${table['pot'] is num ? formatCurrencyAmount((table['pot'] as num).toInt()) : '—'} VNĐ'),
+            Text(
+              'Pot: ${table['pot'] is num ? formatCurrencyAmount((table['pot'] as num).toInt()) : '—'} VNĐ',
+            ),
             if (widget.game == 'ba_cay')
               Text(
                 'Chương: ${table['dealerUid'] ?? '—'} • phí: ${table['rake'] is num ? formatCurrencyAmount((table['rake'] as num).toInt()) : '0'} VNĐ',

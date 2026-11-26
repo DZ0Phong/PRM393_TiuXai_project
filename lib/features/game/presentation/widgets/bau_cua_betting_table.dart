@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/bet_failure_notice.dart';
@@ -540,8 +541,19 @@ class _BauCuaBettingTableState extends State<BauCuaBettingTable> {
       }
     } catch (error) {
       if (mounted && widget.roundId == roundId) {
-        // A network failure can mean the server accepted the bet; never replay its draft.
-        if (attemptedSide != null) {
+        // A definite rejection did not accept the bet; keep that gate's draft.
+        // On an uncertain response, do not replay it with a fresh requestId.
+        final definiteRejection =
+            error is FirebaseFunctionsException &&
+            const {
+              'invalid-argument',
+              'failed-precondition',
+              'permission-denied',
+              'unauthenticated',
+              'already-exists',
+              'not-found',
+            }.contains(error.code);
+        if (attemptedSide != null && !definiteRejection) {
           setState(() => bets[attemptedSide!] = 0);
         }
         _notice(betFailureNotice(error));

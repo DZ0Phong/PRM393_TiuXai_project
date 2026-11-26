@@ -169,13 +169,18 @@ void main() {
     await tester.pump();
     expect(harness.players.lookupCount, 1);
     expect(find.text('Đã tìm thấy người chơi.'), findsOneWidget);
-    expect(find.text('20000 xu'), findsOneWidget);
+    expect(find.text('20.000 VNĐ'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'missing-player');
     await tester.tap(find.byTooltip('Tra cứu UID chính xác'));
     await tester.pump();
     await tester.pump();
     expect(find.text('Không tìm thấy người chơi với UID này.'), findsOneWidget);
+    expect(find.text('UID: player-active-01'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('player-adjustment-submit')),
+      findsNothing,
+    );
     await harness.players.close();
   });
 
@@ -238,8 +243,8 @@ void main() {
       await _scrollTo(tester, submit);
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(find.text('Hành động: -5000 xu'), findsOneWidget);
-      expect(find.text('Số dư dự kiến: 15000 xu'), findsOneWidget);
+      expect(find.text('Hành động: -5.000 VNĐ'), findsOneWidget);
+      expect(find.text('Số dư dự kiến: 15.000 VNĐ'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận').last);
       await tester.pumpAndSettle();
 
@@ -250,7 +255,7 @@ void main() {
       expect(harness.calls.single.data['reason'], 'Sai lệch kiểm thử');
       expect(harness.calls.single.data['requestId'], isNotEmpty);
       expect(find.text('Đã điều chỉnh điểm.'), findsOneWidget);
-      expect(find.textContaining('15000 xu'), findsWidgets);
+      expect(find.textContaining('15.000 VNĐ'), findsWidgets);
       await harness.players.close();
     },
   );

@@ -40,9 +40,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String _frame = 'dragon';
   bool _saving = false;
 
-  static const _portraitUrl =
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuA0PqQoDL7LPubiCE6DFvvFmAOMp3422bFnLqbFbq17w123vE2KR_MCU_Gpqrkfm9h3638oG2lqJhpuvL_peoZ4azguux6r40dM_14zGc3Wehe6MR0u91I2BTlDYkx9B0ziW66b00F1vBTijIAiGMV7ue5VahJRffS1mSaGfPH0VvE4fm3i_hA7Y3Pjq5txtuEnbacuW6Zvm9QSko8LPmKfH27O6uAPQqTOpZTTGWHg';
-
   @override
   void initState() {
     super.initState();
@@ -62,21 +59,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final profile = snapshot.data();
       if (!mounted || profile == null) return;
       setState(() {
-        if (_nickname.text == _initialNickname &&
-            profile['nickname'] is String) {
-          _nickname.text = profile['nickname'] as String;
+        final nickname = profile['nickname'];
+        if (nickname is String) {
+          if (_nickname.text == _initialNickname) _nickname.text = nickname;
+          _initialNickname = nickname;
         }
-        if (_slogan.text == _initialSlogan && profile['bio'] is String) {
-          _slogan.text = profile['bio'] as String;
+        final bio = profile['bio'];
+        if (bio is String) {
+          if (_slogan.text == _initialSlogan) _slogan.text = bio;
+          _initialSlogan = bio;
         }
-        if (profile['gender'] is String) _gender = profile['gender'] as String;
-        if (profile['avatarFrame'] is String) {
-          _frame = profile['avatarFrame'] as String;
+        final gender = profile['gender'];
+        if (gender is String) {
+          if (_gender == _initialGender) _gender = gender;
+          _initialGender = gender;
         }
-        _initialNickname = _nickname.text;
-        _initialSlogan = _slogan.text;
-        _initialGender = _gender;
-        _initialFrame = _frame;
+        final frame = profile['avatarFrame'];
+        if (frame is String) {
+          if (_frame == _initialFrame) _frame = frame;
+          _initialFrame = frame;
+        }
       });
     } catch (_) {
       // The form remains usable if a profile has not been created yet.
@@ -111,8 +113,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _save() async {
-    if (_nickname.text.trim().isEmpty) {
-      _message('Biệt danh không được để trống.');
+    if (_saving) return;
+    final nickname = _nickname.text.trim();
+    final bio = _slogan.text.trim();
+    final gender = _gender;
+    final frame = _frame;
+    if (nickname.length < 2 || nickname.length > 24 || bio.length > 60) {
+      _message('Biệt danh cần 2–24 ký tự, giới thiệu tối đa 60 ký tự.');
       return;
     }
     setState(() => _saving = true);
@@ -121,21 +128,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           await FirebaseFunctions.instanceFor(
             region: 'asia-southeast1',
           ).gameCallable('updateMyProfile').call<Map<String, dynamic>>({
-            'nickname': _nickname.text.trim(),
-            'bio': _slogan.text.trim(),
-            'gender': _gender,
-            'avatarFrame': _frame,
+            'nickname': nickname,
+            'bio': bio,
+            'gender': gender,
+            'avatarFrame': frame,
           });
       if (!mounted) return;
-      _initialNickname = _nickname.text.trim();
-      _initialSlogan = _slogan.text.trim();
-      _initialGender = _gender;
-      _initialFrame = _frame;
-      _message(
-        result.data['ok'] == true
-            ? 'Đã lưu hồ sơ lên Firebase.'
-            : 'Không lưu được hồ sơ.',
-      );
+      if (result.data['ok'] != true) {
+        _message('Không lưu được hồ sơ.');
+        return;
+      }
+      _initialNickname = nickname;
+      _initialSlogan = bio;
+      _initialGender = gender;
+      _initialFrame = frame;
+      _message('Đã lưu hồ sơ lên Firebase.');
     } on FirebaseAuthException catch (error) {
       if (mounted) {
         _message(error.message ?? 'Firebase Auth lỗi: ${error.code}.');
@@ -338,29 +345,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                 ],
               ),
-              child: ClipOval(
-                child: Image.network(
-                  _portraitUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => Container(
-                    color: const Color(0xff0b0e14),
-                    child: const Icon(
-                      Icons.person,
-                      color: _profileGold,
-                      size: 55,
-                    ),
-                  ),
-                  loadingBuilder: (context, child, progress) => progress == null
-                      ? child
-                      : Container(
-                          color: const Color(0xff0b0e14),
-                          alignment: Alignment.center,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: _profileGold,
-                          ),
-                        ),
-                ),
+              child: const CircleAvatar(
+                backgroundColor: Color(0xff0b0e14),
+                child: Icon(Icons.person, color: _profileGold, size: 55),
               ),
             ),
             Positioned(
@@ -670,7 +657,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
       const SizedBox(height: 4),
       const Text(
-        'Biệt danh chỉ được lưu trong phiên demo này.',
+        'Biệt danh được lưu vào hồ sơ của bạn.',
         style: TextStyle(color: _profileMuted, fontSize: 11),
       ),
     ],
@@ -913,7 +900,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         width: double.infinity,
         height: 48,
         child: FilledButton(
-          onPressed: _cancel,
+          onPressed: _saving ? null : _cancel,
           style: FilledButton.styleFrom(
             backgroundColor: _profileHigh,
             foregroundColor: _profileText,

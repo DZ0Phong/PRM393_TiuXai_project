@@ -8,7 +8,11 @@ final appScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 class SignInScreen extends StatefulWidget {
   final bool initialRegisterTab;
   final bool showDemoAdmin;
-  const SignInScreen({super.key, this.initialRegisterTab = false, this.showDemoAdmin = false});
+  const SignInScreen({
+    super.key,
+    this.initialRegisterTab = false,
+    this.showDemoAdmin = false,
+  });
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -75,8 +79,13 @@ class _SignInScreenState extends State<SignInScreen> {
 
   bool get _isNicknameValid {
     final nick = _regNicknameController.text.trim();
-    if (!widget.showDemoAdmin) return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(nick);
-    return nick.length >= 4 && nick.length <= 20 && !nick.contains(' ') && !nick.contains('@');
+    if (!widget.showDemoAdmin) {
+      return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(nick);
+    }
+    return nick.length >= 4 &&
+        nick.length <= 20 &&
+        !nick.contains(' ') &&
+        !nick.contains('@');
   }
 
   bool get _isPasswordMatch {
@@ -90,7 +99,16 @@ class _SignInScreenState extends State<SignInScreen> {
     final passwordText = _loginPasswordController.text;
 
     if (accountText.isEmpty) {
-      setState(() => _errorMessage = 'Vui lòng nhập tài khoản hoặc email.');
+      setState(
+        () => _errorMessage = widget.showDemoAdmin
+            ? 'Vui lòng nhập tài khoản hoặc email demo.'
+            : 'Vui lòng nhập email đã đăng ký.',
+      );
+      return;
+    }
+    if (!widget.showDemoAdmin &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(accountText)) {
+      setState(() => _errorMessage = 'Vui lòng nhập email đã đăng ký.');
       return;
     }
     if (passwordText.length < 6) {
@@ -137,7 +155,9 @@ class _SignInScreenState extends State<SignInScreen> {
     if (_resetBusy) return;
     final email = _loginAccountController.text.trim();
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      _showAuthNotice('Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.');
+      _showAuthNotice(
+        'Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.',
+      );
       return;
     }
     if (email.toLowerCase().endsWith('@demo.test')) {
@@ -149,14 +169,21 @@ class _SignInScreenState extends State<SignInScreen> {
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
       if (mounted) {
-        _showAuthNotice('Nếu email đã đăng ký, liên kết đặt lại mật khẩu sẽ được gửi đến $email.');
+        _showAuthNotice(
+          'Nếu email đã đăng ký, liên kết đặt lại mật khẩu sẽ được gửi đến $email.',
+        );
       }
     } on FirebaseAuthException catch (error) {
       if (mounted) {
-        _showAuthNotice(error.message ?? 'Không gửi được email đặt lại mật khẩu (${error.code}).');
+        _showAuthNotice(
+          error.message ??
+              'Không gửi được email đặt lại mật khẩu (${error.code}).',
+        );
       }
     } catch (error) {
-      if (mounted) _showAuthNotice('Không thể gửi email đặt lại mật khẩu: $error');
+      if (mounted) {
+        _showAuthNotice('Không thể gửi email đặt lại mật khẩu: $error');
+      }
     } finally {
       if (mounted) setState(() => _resetBusy = false);
     }
@@ -175,9 +202,11 @@ class _SignInScreenState extends State<SignInScreen> {
     final confirmPwd = _regConfirmPasswordController.text;
 
     if (!_isNicknameValid) {
-      setState(() => _errorMessage = widget.showDemoAdmin
-          ? 'Tên đăng nhập phải từ 4–20 ký tự, viết liền, không có @.'
-          : 'Hãy dùng địa chỉ email thật để có thể khôi phục tài khoản.');
+      setState(
+        () => _errorMessage = widget.showDemoAdmin
+            ? 'Tên đăng nhập phải từ 4–20 ký tự, viết liền, không có @.'
+            : 'Hãy dùng địa chỉ email thật để có thể khôi phục tài khoản.',
+      );
       return;
     }
     if (pwd.length < 6) {
@@ -189,14 +218,17 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
     if (!_regTermsAccepted) {
-      setState(() => _errorMessage = 'Bạn cần đồng ý với điều khoản dịch vụ để tiếp tục.');
+      setState(
+        () => _errorMessage =
+            'Bạn cần đồng ý với điều khoản dịch vụ để tiếp tục.',
+      );
       return;
     }
 
     setState(() {
       _busy = true;
       _errorMessage = null;
-          });
+    });
 
     try {
       await FirebaseAuth.instance.createUserWithEmailAndPassword(
@@ -268,7 +300,10 @@ class _SignInScreenState extends State<SignInScreen> {
               foregroundColor: Colors.black,
             ),
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Đóng', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Đóng',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -302,10 +337,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
-                    colors: [
-                      Color(0x2effc174),
-                      Color(0x0010131a),
-                    ],
+                    colors: [Color(0x2effc174), Color(0x0010131a)],
                   ),
                 ),
               ),
@@ -324,7 +356,10 @@ class _SignInScreenState extends State<SignInScreen> {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 480),
                       child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
                         children: [
                           // Brand Presentation Section
                           _buildBrandHeader(),
@@ -364,9 +399,7 @@ class _SignInScreenState extends State<SignInScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: const Color(0xff0b0e14).withValues(alpha: 0.6),
-        border: const Border(
-          bottom: BorderSide(color: Color(0x1affffff)),
-        ),
+        border: const Border(bottom: BorderSide(color: Color(0x1affffff))),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -388,32 +421,40 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
           Row(
             children: [
-              if (widget.showDemoAdmin) InkWell(
-                onTap: _fillQuickAdmin,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xff272a31),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0x33ffc174)),
-                  ),
-                  child: Row(
-                    children: const [
-                      Icon(Icons.admin_panel_settings, color: Color(0xffffc174), size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'Demo Admin',
-                        style: TextStyle(
+              if (widget.showDemoAdmin)
+                InkWell(
+                  onTap: _fillQuickAdmin,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xff272a31),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0x33ffc174)),
+                    ),
+                    child: Row(
+                      children: const [
+                        Icon(
+                          Icons.admin_panel_settings,
                           color: Color(0xffffc174),
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                          size: 14,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 4),
+                        Text(
+                          'Demo Admin',
+                          style: TextStyle(
+                            color: Color(0xffffc174),
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               if (widget.showDemoAdmin) const SizedBox(width: 8),
 
               // CSKH 24/7
@@ -526,12 +567,16 @@ class _SignInScreenState extends State<SignInScreen> {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 decoration: BoxDecoration(
-                  color: !_isRegisterTab ? const Color(0xffffc174) : Colors.transparent,
+                  color: !_isRegisterTab
+                      ? const Color(0xffffc174)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: !_isRegisterTab
                       ? [
                           BoxShadow(
-                            color: const Color(0xffffc174).withValues(alpha: 0.3),
+                            color: const Color(
+                              0xffffc174,
+                            ).withValues(alpha: 0.3),
                             blurRadius: 8,
                           ),
                         ]
@@ -544,15 +589,21 @@ class _SignInScreenState extends State<SignInScreen> {
                       Icon(
                         Icons.login,
                         size: 16,
-                        color: !_isRegisterTab ? const Color(0xff472a00) : const Color(0xffa08e7a),
+                        color: !_isRegisterTab
+                            ? const Color(0xff472a00)
+                            : const Color(0xffa08e7a),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Đăng Nhập',
                         style: TextStyle(
-                          color: !_isRegisterTab ? const Color(0xff472a00) : const Color(0xffa08e7a),
+                          color: !_isRegisterTab
+                              ? const Color(0xff472a00)
+                              : const Color(0xffa08e7a),
                           fontSize: 14,
-                          fontWeight: !_isRegisterTab ? FontWeight.w800 : FontWeight.w500,
+                          fontWeight: !_isRegisterTab
+                              ? FontWeight.w800
+                              : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -573,12 +624,16 @@ class _SignInScreenState extends State<SignInScreen> {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 decoration: BoxDecoration(
-                  color: _isRegisterTab ? const Color(0xffffc174) : Colors.transparent,
+                  color: _isRegisterTab
+                      ? const Color(0xffffc174)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: _isRegisterTab
                       ? [
                           BoxShadow(
-                            color: const Color(0xffffc174).withValues(alpha: 0.3),
+                            color: const Color(
+                              0xffffc174,
+                            ).withValues(alpha: 0.3),
                             blurRadius: 8,
                           ),
                         ]
@@ -591,15 +646,21 @@ class _SignInScreenState extends State<SignInScreen> {
                       Icon(
                         Icons.how_to_reg,
                         size: 16,
-                        color: _isRegisterTab ? const Color(0xff472a00) : const Color(0xffa08e7a),
+                        color: _isRegisterTab
+                            ? const Color(0xff472a00)
+                            : const Color(0xffa08e7a),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Đăng Ký',
                         style: TextStyle(
-                          color: _isRegisterTab ? const Color(0xff472a00) : const Color(0xffa08e7a),
+                          color: _isRegisterTab
+                              ? const Color(0xff472a00)
+                              : const Color(0xffa08e7a),
                           fontSize: 14,
-                          fontWeight: _isRegisterTab ? FontWeight.w800 : FontWeight.w500,
+                          fontWeight: _isRegisterTab
+                              ? FontWeight.w800
+                              : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -640,7 +701,9 @@ class _SignInScreenState extends State<SignInScreen> {
             runSpacing: 4,
             children: [
               Text(
-                widget.showDemoAdmin ? 'TÊN ĐĂNG NHẬP (NICKNAME)' : 'EMAIL CỦA BẠN',
+                widget.showDemoAdmin
+                    ? 'TÊN ĐĂNG NHẬP (NICKNAME)'
+                    : 'EMAIL CỦA BẠN',
                 style: const TextStyle(
                   color: Color(0xffffc174),
                   fontSize: 11,
@@ -652,14 +715,22 @@ class _SignInScreenState extends State<SignInScreen> {
                 children: [
                   Icon(
                     _isNicknameValid ? Icons.check_circle : Icons.info_outline,
-                    color: _isNicknameValid ? const Color(0xff56e5a9) : const Color(0xffa08e7a),
+                    color: _isNicknameValid
+                        ? const Color(0xff56e5a9)
+                        : const Color(0xffa08e7a),
                     size: 14,
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    _isNicknameValid ? 'Hợp lệ' : (widget.showDemoAdmin ? 'Từ 4–20 ký tự' : 'Email thật'),
+                    _isNicknameValid
+                        ? 'Hợp lệ'
+                        : (widget.showDemoAdmin
+                              ? 'Từ 4–20 ký tự'
+                              : 'Email thật'),
                     style: TextStyle(
-                      color: _isNicknameValid ? const Color(0xff56e5a9) : const Color(0xffa08e7a),
+                      color: _isNicknameValid
+                          ? const Color(0xff56e5a9)
+                          : const Color(0xffa08e7a),
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -677,16 +748,36 @@ class _SignInScreenState extends State<SignInScreen> {
             ),
             child: TextField(
               controller: _regNicknameController,
-              style: const TextStyle(color: Color(0xffe1e2eb), fontSize: 14, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                color: Color(0xffe1e2eb),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.person, color: Color(0xffa08e7a), size: 20),
+                prefixIcon: const Icon(
+                  Icons.person,
+                  color: Color(0xffa08e7a),
+                  size: 20,
+                ),
                 suffixIcon: _isNicknameValid
-                    ? const Icon(Icons.verified, color: Color(0xff56e5a9), size: 20)
+                    ? const Icon(
+                        Icons.verified,
+                        color: Color(0xff56e5a9),
+                        size: 20,
+                      )
                     : null,
-                hintText: widget.showDemoAdmin ? 'Từ 4–20 ký tự viết liền' : 'ban@example.com',
-                hintStyle: const TextStyle(color: Color(0xff534434), fontSize: 13),
+                hintText: widget.showDemoAdmin
+                    ? 'Từ 4–20 ký tự viết liền'
+                    : 'ban@example.com',
+                hintStyle: const TextStyle(
+                  color: Color(0xff534434),
+                  fontSize: 13,
+                ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 8,
+                ),
               ),
             ),
           ),
@@ -723,19 +814,33 @@ class _SignInScreenState extends State<SignInScreen> {
               obscureText: _obscureRegPassword,
               style: const TextStyle(color: Color(0xffe1e2eb), fontSize: 14),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.lock, color: Color(0xffa08e7a), size: 20),
+                prefixIcon: const Icon(
+                  Icons.lock,
+                  color: Color(0xffa08e7a),
+                  size: 20,
+                ),
                 suffixIcon: IconButton(
                   icon: Icon(
-                    _obscureRegPassword ? Icons.visibility : Icons.visibility_off,
+                    _obscureRegPassword
+                        ? Icons.visibility
+                        : Icons.visibility_off,
                     color: const Color(0xffa08e7a),
                     size: 20,
                   ),
-                  onPressed: () => setState(() => _obscureRegPassword = !_obscureRegPassword),
+                  onPressed: () => setState(
+                    () => _obscureRegPassword = !_obscureRegPassword,
+                  ),
                 ),
                 hintText: 'Nhập mật khẩu an toàn',
-                hintStyle: const TextStyle(color: Color(0xff534434), fontSize: 14),
+                hintStyle: const TextStyle(
+                  color: Color(0xff534434),
+                  fontSize: 14,
+                ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 8,
+                ),
               ),
             ),
           ),
@@ -750,8 +855,10 @@ class _SignInScreenState extends State<SignInScreen> {
                   decoration: BoxDecoration(
                     color: pwdStrength >= 1
                         ? (pwdStrength == 1
-                            ? const Color(0xffffb4ab)
-                            : (pwdStrength == 2 ? const Color(0xfff59e0b) : const Color(0xff56e5a9)))
+                              ? const Color(0xffffb4ab)
+                              : (pwdStrength == 2
+                                    ? const Color(0xfff59e0b)
+                                    : const Color(0xff56e5a9)))
                         : const Color(0xff32353c),
                     borderRadius: BorderRadius.circular(4),
                   ),
@@ -763,7 +870,9 @@ class _SignInScreenState extends State<SignInScreen> {
                   height: 4,
                   decoration: BoxDecoration(
                     color: pwdStrength >= 2
-                        ? (pwdStrength == 2 ? const Color(0xfff59e0b) : const Color(0xff56e5a9))
+                        ? (pwdStrength == 2
+                              ? const Color(0xfff59e0b)
+                              : const Color(0xff56e5a9))
                         : const Color(0xff32353c),
                     borderRadius: BorderRadius.circular(4),
                   ),
@@ -774,7 +883,9 @@ class _SignInScreenState extends State<SignInScreen> {
                 child: Container(
                   height: 4,
                   decoration: BoxDecoration(
-                    color: pwdStrength >= 3 ? const Color(0xff56e5a9) : const Color(0xff32353c),
+                    color: pwdStrength >= 3
+                        ? const Color(0xff56e5a9)
+                        : const Color(0xff32353c),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -783,11 +894,15 @@ class _SignInScreenState extends State<SignInScreen> {
               Text(
                 pwdStrength == 0
                     ? ''
-                    : (pwdStrength == 1 ? 'Yếu' : (pwdStrength == 2 ? 'Vừa' : 'Mạnh')),
+                    : (pwdStrength == 1
+                          ? 'Yếu'
+                          : (pwdStrength == 2 ? 'Vừa' : 'Mạnh')),
                 style: TextStyle(
                   color: pwdStrength == 1
                       ? const Color(0xffffb4ab)
-                      : (pwdStrength == 2 ? const Color(0xfff59e0b) : const Color(0xff56e5a9)),
+                      : (pwdStrength == 2
+                            ? const Color(0xfff59e0b)
+                            : const Color(0xff56e5a9)),
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                 ),
@@ -818,21 +933,39 @@ class _SignInScreenState extends State<SignInScreen> {
               obscureText: _obscureRegConfirm,
               style: const TextStyle(color: Color(0xffe1e2eb), fontSize: 14),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.lock_reset, color: Color(0xffa08e7a), size: 20),
+                prefixIcon: const Icon(
+                  Icons.lock_reset,
+                  color: Color(0xffa08e7a),
+                  size: 20,
+                ),
                 suffixIcon: _isPasswordMatch
-                    ? const Icon(Icons.task_alt, color: Color(0xff56e5a9), size: 20)
+                    ? const Icon(
+                        Icons.task_alt,
+                        color: Color(0xff56e5a9),
+                        size: 20,
+                      )
                     : IconButton(
                         icon: Icon(
-                          _obscureRegConfirm ? Icons.visibility : Icons.visibility_off,
+                          _obscureRegConfirm
+                              ? Icons.visibility
+                              : Icons.visibility_off,
                           color: const Color(0xffa08e7a),
                           size: 20,
                         ),
-                        onPressed: () => setState(() => _obscureRegConfirm = !_obscureRegConfirm),
+                        onPressed: () => setState(
+                          () => _obscureRegConfirm = !_obscureRegConfirm,
+                        ),
                       ),
                 hintText: 'Nhập lại mật khẩu',
-                hintStyle: const TextStyle(color: Color(0xff534434), fontSize: 14),
+                hintStyle: const TextStyle(
+                  color: Color(0xff534434),
+                  fontSize: 14,
+                ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 8,
+                ),
               ),
             ),
           ),
@@ -849,19 +982,27 @@ class _SignInScreenState extends State<SignInScreen> {
                   value: _regTermsAccepted,
                   activeColor: const Color(0xffffc174),
                   checkColor: const Color(0xff472a00),
-                  onChanged: (v) => setState(() => _regTermsAccepted = v ?? true),
+                  onChanged: (v) =>
+                      setState(() => _regTermsAccepted = v ?? true),
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: RichText(
                   text: TextSpan(
-                    style: const TextStyle(color: Color(0xffd8c3ad), fontSize: 11, height: 1.4),
+                    style: const TextStyle(
+                      color: Color(0xffd8c3ad),
+                      fontSize: 11,
+                      height: 1.4,
+                    ),
                     children: [
                       const TextSpan(text: 'Tôi xác nhận đủ '),
                       const TextSpan(
                         text: '18 tuổi',
-                        style: TextStyle(color: Color(0xffffc174), fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: Color(0xffffc174),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const TextSpan(text: ' và hoàn toàn đồng ý với '),
                       WidgetSpan(
@@ -919,12 +1060,19 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline, color: Color(0xffffb4ab), size: 18),
+                  const Icon(
+                    Icons.error_outline,
+                    color: Color(0xffffb4ab),
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(color: Color(0xffffdad6), fontSize: 12),
+                      style: const TextStyle(
+                        color: Color(0xffffdad6),
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
@@ -971,7 +1119,11 @@ class _SignInScreenState extends State<SignInScreen> {
                       : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: const [
-                            Icon(Icons.person_add, color: Color(0xff472a00), size: 22),
+                            Icon(
+                              Icons.person_add,
+                              color: Color(0xff472a00),
+                              size: 22,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'ĐĂNG KÝ TÀI KHOẢN',
@@ -983,7 +1135,11 @@ class _SignInScreenState extends State<SignInScreen> {
                               ),
                             ),
                             SizedBox(width: 6),
-                            Icon(Icons.arrow_forward, color: Color(0xff472a00), size: 18),
+                            Icon(
+                              Icons.arrow_forward,
+                              color: Color(0xff472a00),
+                              size: 18,
+                            ),
                           ],
                         ),
                 ),
@@ -1018,9 +1174,11 @@ class _SignInScreenState extends State<SignInScreen> {
             alignment: WrapAlignment.spaceBetween,
             spacing: 8,
             runSpacing: 4,
-            children: const [
+            children: [
               Text(
-                'TÀI KHOẢN / EMAIL',
+                widget.showDemoAdmin
+                    ? 'TÀI KHOẢN / EMAIL DEMO'
+                    : 'EMAIL ĐĂNG KÝ',
                 style: TextStyle(
                   color: Color(0xffd8c3ad),
                   fontSize: 11,
@@ -1042,17 +1200,33 @@ class _SignInScreenState extends State<SignInScreen> {
               keyboardType: TextInputType.emailAddress,
               style: const TextStyle(color: Color(0xffe1e2eb), fontSize: 14),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.account_circle, color: Color(0xffffc174), size: 20),
+                prefixIcon: const Icon(
+                  Icons.account_circle,
+                  color: Color(0xffffc174),
+                  size: 20,
+                ),
                 suffixIcon: _loginAccountController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.cancel, color: Color(0xffa08e7a), size: 18),
+                        icon: const Icon(
+                          Icons.cancel,
+                          color: Color(0xffa08e7a),
+                          size: 18,
+                        ),
                         onPressed: () => _loginAccountController.clear(),
                       )
                     : null,
-                hintText: 'Nhập tên tài khoản hoặc email...',
-                hintStyle: const TextStyle(color: Color(0xff534434), fontSize: 13),
+                hintText: widget.showDemoAdmin
+                    ? 'Nhập tài khoản demo hoặc email...'
+                    : 'Nhập email đã đăng ký...',
+                hintStyle: const TextStyle(
+                  color: Color(0xff534434),
+                  fontSize: 13,
+                ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 8,
+                ),
               ),
             ),
           ),
@@ -1084,19 +1258,33 @@ class _SignInScreenState extends State<SignInScreen> {
               obscureText: _obscureLoginPassword,
               style: const TextStyle(color: Color(0xffe1e2eb), fontSize: 14),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.lock, color: Color(0xffffc174), size: 20),
+                prefixIcon: const Icon(
+                  Icons.lock,
+                  color: Color(0xffffc174),
+                  size: 20,
+                ),
                 suffixIcon: IconButton(
                   icon: Icon(
-                    _obscureLoginPassword ? Icons.visibility : Icons.visibility_off,
+                    _obscureLoginPassword
+                        ? Icons.visibility
+                        : Icons.visibility_off,
                     color: const Color(0xffd8c3ad),
                     size: 20,
                   ),
-                  onPressed: () => setState(() => _obscureLoginPassword = !_obscureLoginPassword),
+                  onPressed: () => setState(
+                    () => _obscureLoginPassword = !_obscureLoginPassword,
+                  ),
                 ),
                 hintText: '••••••••••••',
-                hintStyle: const TextStyle(color: Color(0xff534434), fontSize: 14),
+                hintStyle: const TextStyle(
+                  color: Color(0xff534434),
+                  fontSize: 14,
+                ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 8,
+                ),
               ),
             ),
           ),
@@ -1189,7 +1377,11 @@ class _SignInScreenState extends State<SignInScreen> {
                       : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: const [
-                            Icon(Icons.bolt, color: Color(0xff472a00), size: 22),
+                            Icon(
+                              Icons.bolt,
+                              color: Color(0xff472a00),
+                              size: 22,
+                            ),
                             SizedBox(width: 6),
                             Text(
                               'ĐĂNG NHẬP NGAY',
@@ -1240,7 +1432,11 @@ class _SignInScreenState extends State<SignInScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: Color(0xffffc174), size: 16),
+                    const Icon(
+                      Icons.chevron_right,
+                      color: Color(0xffffc174),
+                      size: 16,
+                    ),
                   ],
                 ),
               ),
@@ -1252,11 +1448,7 @@ class _SignInScreenState extends State<SignInScreen> {
         const Text(
           'Dự án thực hành PRM393. Chỉ dùng điểm ảo, không tiền thật và không đổi thưởng.',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Color(0xff534434),
-            fontSize: 10,
-            height: 1.4,
-          ),
+          style: TextStyle(color: Color(0xff534434), fontSize: 10, height: 1.4),
         ),
       ],
     );

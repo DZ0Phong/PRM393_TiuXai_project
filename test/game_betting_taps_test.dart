@@ -341,6 +341,7 @@ void main() {
     await tapLabel(tester, 'XÁC NHẬN');
     await tester.pump();
     expect(calls, ['nai:10000']);
+    expect(find.text('Cược: 10.000 VNĐ'), findsNWidgets(2));
     expect(
       find.text('Đã khóa cược. Cược đã nhận vẫn được giữ.'),
       findsOneWidget,

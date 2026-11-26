@@ -32,6 +32,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isBalanceVisible = true;
   bool _copied = false;
   final _functions = FirebaseFunctions.instanceFor(region: 'asia-southeast1');
+  late final _profileStream = FirebaseFirestore.instance
+      .doc('users/${widget.user.uid}')
+      .snapshots();
 
   void _copyUserId() {
     final shortId = widget.user.uid.length > 8
@@ -126,7 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Icon(Icons.leaderboard, color: Color(0xffffc174), size: 22),
                     SizedBox(width: 8),
                     Text(
-                      'Bảng Xếp Hạng Đại Gia VNĐ',
+                      'Bảng xếp hạng điểm mô phỏng',
                       style: TextStyle(
                         color: Color(0xffffc174),
                         fontSize: 18,
@@ -293,86 +296,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 // 2. Scrollable Body
                 Expanded(
                   child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                    stream: FirebaseFirestore.instance
-                        .doc('users/${widget.user.uid}')
-                        .snapshots(),
+                    stream: _profileStream,
                     builder: (context, userSnap) {
+                      if (userSnap.hasError) {
+                        return const Center(
+                          child: Text(
+                            'Không tải được hồ sơ.',
+                            style: TextStyle(color: Color(0xffffb4ab)),
+                          ),
+                        );
+                      }
+                      if (!userSnap.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
                       final userData = userSnap.data?.data();
-                      final balance = userData?['balance'] ?? 0;
-                      final nickname = userData?['nickname'];
-                      final isBlocked = userData?['blocked'] == true;
-                      final preferences = userData?['preferences'];
+                      if (userData == null) {
+                        return const Center(
+                          child: Text(
+                            'Hồ sơ chưa sẵn sàng. Hãy thử vào lại.',
+                            style: TextStyle(color: Color(0xffffb4ab)),
+                          ),
+                        );
+                      }
+                      final balance = userData['balance'] ?? 0;
+                      final nickname = userData['nickname'];
+                      final isBlocked = userData['blocked'] == true;
+                      final preferences = userData['preferences'];
                       final hideBalance =
-                          preferences is Map &&
-                          preferences['hideBalance'] == true;
+                          preferences is! Map ||
+                          preferences['hideBalance'] != false;
 
-                      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        stream: FirebaseFirestore.instance
-                            .collection('users/${widget.user.uid}/operations')
-                            .orderBy('at', descending: true)
-                            .limit(30)
-                            .snapshots(),
-                        builder: (context, opsSnap) {
-                          final ops =
-                              opsSnap.data?.docs
-                                  .map((d) => d.data())
-                                  .toList() ??
-                              [];
-
-                          return Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 520),
-                              child: ListView(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                children: [
-                                  // Profile Hero Card
-                                  _buildProfileHeroCard(
-                                    shortUid,
-                                    isBlocked,
-                                    nickname: nickname is String
-                                        ? nickname
-                                        : null,
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  // VIP Wallet Card (Thẻ Số Dư Hoàng Gia)
-                                  _buildWalletCard(
-                                    balance,
-                                    forceHidden: hideBalance,
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  // Operational Shortcuts (4 Essential Hub Icons)
-                                  _buildOperationalShortcuts(),
-                                  const SizedBox(height: 14),
-
-                                  // Performance Bento (Chiến tích Tài Xỉu)
-                                  _buildPerformanceBento(ops),
-                                  const SizedBox(height: 14),
-
-                                  // VIP Privilege Showcase Banner
-                                  _buildPrivilegeBanner(),
-                                  const SizedBox(height: 14),
-
-                                  // Settings & Quick Links Menu
-                                  _buildSettingsMenu(),
-                                  const SizedBox(height: 16),
-
-                                  // Logout Button
-                                  _buildLogoutButton(),
-                                  const SizedBox(height: 16),
-
-                                  // App Version Footer
-                                  _buildAppFooter(),
-                                  const SizedBox(height: 24),
-                                ],
-                              ),
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: ListView(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
                             ),
-                          );
-                        },
+                            children: [
+                              _buildProfileHeroCard(
+                                shortUid,
+                                isBlocked,
+                                nickname: nickname is String ? nickname : null,
+                              ),
+                              const SizedBox(height: 14),
+                              _buildWalletCard(
+                                balance,
+                                forceHidden: hideBalance,
+                              ),
+                              const SizedBox(height: 14),
+                              _buildOperationalShortcuts(),
+                              const SizedBox(height: 14),
+                              _buildSettingsMenu(),
+                              const SizedBox(height: 16),
+                              _buildLogoutButton(),
+                              const SizedBox(height: 16),
+                              _buildAppFooter(),
+                              const SizedBox(height: 24),
+                            ],
+                          ),
+                        ),
                       );
                     },
                   ),
@@ -421,10 +405,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               size: 22,
             ),
             onPressed: () => _showInfoDialog(
-              'Hỗ Trợ Khách Hàng VIP',
-              'Đội ngũ quản trị viên hỗ trợ giải đáp luật và xử lý điểm ảo: Hotline 1900 8888.',
+              'Thông tin hỗ trợ',
+              'Nếu có sự cố, hãy liên hệ nhóm phát triển dự án PRM393 qua kênh của lớp.',
             ),
-            tooltip: 'CSKH 24/7',
+            tooltip: 'Thông tin hỗ trợ',
           ),
         ],
       ),
@@ -509,7 +493,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             (nickname?.trim().isNotEmpty == true
                                     ? nickname!.trim()
                                     : widget.user.email?.split('@').first ??
-                                          'ĐẠI GIA MACAU')
+                                          'Người chơi')
                                 .toUpperCase(),
                             style: const TextStyle(
                               color: Color(0xffffc174),
@@ -520,11 +504,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
-                          Icons.verified,
-                          color: Color(0xffffc174),
-                          size: 16,
-                        ),
+                        if (widget.user.emailVerified)
+                          const Icon(
+                            Icons.verified,
+                            color: Color(0xffffc174),
+                            size: 16,
+                          ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -549,7 +534,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Text(
                             widget.isAdmin
                                 ? 'Quản Trị Viên Hệ Thống'
-                                : 'Hội Viên Hoàng Gia Diamond',
+                                : 'Người chơi',
                             style: const TextStyle(
                               color: Color(0xffffc174),
                               fontSize: 10,
@@ -718,134 +703,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Safe Box Sub-Card (Két Sắt Hoàng Gia)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xff0b0e14).withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0x1affffff)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: const Color(0xff272a31),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.lock,
-                    color: Color(0xffffc174),
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Két Sắt Hoàng Gia',
-                        style: TextStyle(
-                          color: Color(0xffa08e7a),
-                          fontSize: 11,
-                        ),
-                      ),
-                      Text(
-                        '500.000 VNĐ Khóa',
-                        style: TextStyle(
-                          color: Color(0xffe1e2eb),
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: const Color(0xff272a31),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    minimumSize: const Size(60, 30),
-                  ),
-                  onPressed: () => _showInfoDialog(
-                    'Két Sắt Hoàng Gia',
-                    'Tính năng bảo lưu điểm mô phỏng khi không tham gia cược.',
-                  ),
-                  child: Row(
-                    children: const [
-                      Text(
-                        'Mở Két',
-                        style: TextStyle(
-                          color: Color(0xffffc174),
-                          fontSize: 11,
-                        ),
-                      ),
-                      Icon(
-                        Icons.arrow_forward_ios,
-                        color: Color(0xffffc174),
-                        size: 10,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // 2 Quick Actions (Được thiết kế chuẩn điểm ảo PRM393)
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xfff59e0b),
-                    foregroundColor: const Color(0xff472a00),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: () => _showInfoDialog(
-                    'Nhận Điểm Tân Thủ',
-                    'Tài khoản mới tự động nhận 100.000 VNĐ mô phỏng. Nếu hết điểm, hãy liên hệ Admin hoặc thực hiện nhiệm vụ.',
-                  ),
-                  icon: const Icon(Icons.add_circle, size: 18),
-                  label: const Text(
-                    'Nhận VNĐ Tân Thủ',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                  ),
-                ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _showInfoDialog(
+                'Quy tắc điểm mô phỏng',
+                'Số dư trong ứng dụng chỉ là điểm học tập, không có giá trị quy đổi và không hỗ trợ nạp/rút tiền thật.',
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xffe1e2eb),
-                    side: const BorderSide(color: Color(0x33ffffff)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: () => _showInfoDialog(
-                    'Nạp / Rút VNĐ',
-                    'Dự án PRM393 phục vụ học tập: số dư VNĐ chỉ là điểm mô phỏng, không hỗ trợ nạp/rút tiền thật dưới mọi hình thức.',
-                  ),
-                  icon: const Icon(Icons.payments, size: 18),
-                  label: const Text(
-                    'Quy Tắc Điểm Ảo',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
+              icon: const Icon(Icons.info_outline, size: 18),
+              label: const Text('Quy tắc điểm mô phỏng'),
+            ),
           ),
         ],
       ),
@@ -867,32 +734,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         _buildShortcutItem(
-          icon: Icons.lock,
-          iconBg: const Color(0xff2a1700),
-          iconColor: const Color(0xffffc174),
-          label: 'Két Sắt VIP',
-          onTap: () => _showInfoDialog(
-            'Két Sắt VIP',
-            'Két sắt bảo toàn số dư đang hoạt động.',
-          ),
-        ),
-        _buildShortcutItem(
           icon: Icons.leaderboard,
           iconBg: const Color(0xff003824),
           iconColor: const Color(0xff56e5a9),
           label: 'Bảng Xếp Hạng',
           onTap: _showLeaderboardSheet,
-        ),
-        _buildShortcutItem(
-          icon: Icons.assignment_turned_in,
-          iconBg: const Color(0xff32353c),
-          iconColor: const Color(0xffffc174),
-          label: 'Nhiệm Vụ',
-          badge: true,
-          onTap: () => _showInfoDialog(
-            'Nhiệm Vụ Tân Thủ',
-            '• Đăng nhập hàng ngày: +1.000 VNĐ\n• Chơi 5 ván Tài Xỉu: +2.000 VNĐ\n• Tham gia bàn Poker: +3.000 VNĐ',
-          ),
         ),
       ],
     );
@@ -903,7 +749,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required Color iconBg,
     required Color iconColor,
     required String label,
-    bool badge = false,
     required VoidCallback onTap,
   }) {
     return Expanded(
@@ -914,39 +759,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           child: Column(
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: iconBg,
-                      shape: BoxShape.circle,
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black26, blurRadius: 4),
-                      ],
-                    ),
-                    child: Icon(icon, color: iconColor, size: 22),
-                  ),
-                  if (badge)
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: const Color(0xffffb4ab),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xff10131a),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black26, blurRadius: 4),
+                  ],
+                ),
+                child: Icon(icon, color: iconColor, size: 22),
               ),
               const SizedBox(height: 6),
               Text(
@@ -965,311 +788,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildPerformanceBento(List<Map<String, dynamic>> ops) {
-    // Thống kê thực tế từ danh sách operations
-    int totalBets = 0;
-    int winCount = 0;
-    int maxWin = 0;
-
-    for (final op in ops) {
-      final kind = op['kind']?.toString() ?? '';
-      final delta = (op['delta'] as num?)?.toInt() ?? 0;
-      if (kind.startsWith('bet')) {
-        totalBets++;
-      } else if (kind == 'result' || kind == 'win') {
-        if (delta > 0) {
-          winCount++;
-          if (delta > maxWin) maxWin = delta;
-        }
-      }
-    }
-
-    final winRate = totalBets > 0
-        ? ((winCount / totalBets) * 100).toStringAsFixed(1)
-        : '68.4';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: const [
-            Row(
-              children: [
-                Icon(Icons.equalizer, color: Color(0xffffc174), size: 18),
-                SizedBox(width: 6),
-                Text(
-                  'Chiến Tích Tài Xỉu',
-                  style: TextStyle(
-                    color: Color(0xffe1e2eb),
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              'Thống Kê Gần Đây',
-              style: TextStyle(color: Color(0xffa08e7a), fontSize: 11),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-
-        Row(
-          children: [
-            // Tổng Ván Cược
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xff1d2026),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0x1affffff)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: const [
-                        Text(
-                          'Tổng Ván Cược',
-                          style: TextStyle(
-                            color: Color(0xffa08e7a),
-                            fontSize: 11,
-                          ),
-                        ),
-                        Icon(
-                          Icons.history_toggle_off,
-                          color: Color(0xffa08e7a),
-                          size: 16,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      totalBets > 0 ? '$totalBets' : '1.820',
-                      style: const TextStyle(
-                        color: Color(0xffe1e2eb),
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Text(
-                      'Tài: 52% | Xỉu: 48%',
-                      style: TextStyle(color: Color(0xffa08e7a), fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // Tỉ Lệ Thắng
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xff1d2026),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0x1affffff)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: const [
-                            Text(
-                              'Tỉ Lệ Thắng',
-                              style: TextStyle(
-                                color: Color(0xffa08e7a),
-                                fontSize: 11,
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Icon(
-                              Icons.trending_up,
-                              color: Color(0xff56e5a9),
-                              size: 14,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$winRate%',
-                          style: const TextStyle(
-                            color: Color(0xff56e5a9),
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const Text(
-                          'Đẳng cấp VIP',
-                          style: TextStyle(
-                            color: Color(0xff56e5a9),
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xff56e5a9),
-                          width: 3,
-                        ),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.stars,
-                          color: Color(0xff56e5a9),
-                          size: 18,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-
-        // Biggest Jackpot Win
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xff410004), Color(0xff272a31)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0x33ffb3ad)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0xffa40217),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.local_fire_department,
-                  color: Color(0xffffdad7),
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Text(
-                          'HŨ NỔ LỚN NHẤT',
-                          style: TextStyle(
-                            color: Color(0xffffb3ad),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'TÀI BÃO',
-                          style: TextStyle(
-                            color: Color(0xffffc174),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '${formatCurrencyAmount(maxWin > 0 ? maxWin : 850000)} VNĐ',
-                      style: const TextStyle(
-                        color: Color(0xffffc174),
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Text(
-                'Kỷ lục VIP',
-                style: TextStyle(
-                  color: Color(0xff56e5a9),
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPrivilegeBanner() {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: const LinearGradient(
-          colors: [Color(0xff2a1700), Color(0xff191c22)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: const Color(0x33ffc174)),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.shield, color: Color(0xffffc174), size: 16),
-              SizedBox(width: 6),
-              Text(
-                'ĐẶC QUYỀN HỘI VIÊN DIAMOND',
-                style: TextStyle(
-                  color: Color(0xffffc174),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Hoàn Cược Mỗi Ngày 1.8%',
-            style: TextStyle(
-              color: Color(0xffe1e2eb),
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const Text(
-            'Tự động kết toán điểm VNĐ mô phỏng vào 12:00 trưa hàng ngày.',
-            style: TextStyle(color: Color(0xffa08e7a), fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSettingsMenu() {
     return Container(
       decoration: BoxDecoration(
@@ -1282,7 +800,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildMenuRow(
             icon: Icons.manage_accounts,
             title: 'Chỉnh Sửa Hồ Sơ',
-            subtitle: 'Biệt danh, số điện thoại, avatar',
+            subtitle: 'Biệt danh, giới thiệu và khung đại diện',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => EditProfileScreen(user: widget.user),
@@ -1293,7 +811,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildMenuRow(
             icon: Icons.lock_reset,
             title: 'Đổi Mật Khẩu & Bảo Mật',
-            subtitle: 'Bảo mật SSL 256-bit, quản lý phiên',
+            subtitle: 'Đổi mật khẩu tài khoản',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ChangePasswordScreen(user: widget.user),
@@ -1354,12 +872,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Divider(height: 1, color: Color(0x1affffff)),
           _buildMenuRow(
             icon: Icons.support_agent,
-            title: 'Quản Gia CSKH VIP 24/7',
-            subtitle: 'Hỗ trợ riêng qua Hotline VIP & Telegram',
-            trailingBadge: 'Trực tuyến',
+            title: 'Thông Tin Hỗ Trợ',
+            subtitle: 'Kênh liên hệ nhóm phát triển',
             onTap: () => _showInfoDialog(
-              'CSKH VIP 24/7',
-              'Kênh hỗ trợ sinh viên PRM393 trực tuyến 24/7 qua Hotline 1900 8888.',
+              'Thông tin hỗ trợ',
+              'Nếu có sự cố, hãy liên hệ nhóm phát triển dự án PRM393 qua kênh của lớp.',
             ),
           ),
         ],
@@ -1479,7 +996,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Column(
       children: const [
         Text(
-          'Tài Xỉu Hoàng Gia • Phiên bản VIP 3.8.2 (Macau Edition)',
+          'Tỉu Xài • Dự án PRM393',
           style: TextStyle(color: Color(0xff534434), fontSize: 11),
         ),
         SizedBox(height: 2),

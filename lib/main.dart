@@ -318,7 +318,6 @@ class _RoundScreenState extends State<RoundScreen> {
   }
 
   Timer? timer;
-  int gameNavIndex = 1;
   bool busy = false;
   String? message;
   final Set<String> _advancingRounds = {};
@@ -328,6 +327,7 @@ class _RoundScreenState extends State<RoundScreen> {
   DateTime? _lastNextRoundAttempt;
   final _mutationStore = PendingMutationStore();
   Map<String, dynamic>? _pendingMutation;
+  Future<void>? _pendingSave;
   bool _pendingLoaded = false;
   String get _mutationKey => '${widget.uid}_${widget.game.id}';
   bool _touchingRoom = false;
@@ -420,7 +420,9 @@ class _RoundScreenState extends State<RoundScreen> {
     Map<String, dynamic> data,
   ) async {
     if (!_pendingLoaded || _pendingMutation != null) {
-      throw StateError('Có cược chưa xác nhận; hãy thử lại yêu cầu cũ trước.');
+      throw const PendingMutationNotSavedException(
+        'Có cược chưa xác nhận; hãy thử lại yêu cầu cũ trước.',
+      );
     }
     final operation = <String, dynamic>{
       'name': name,
@@ -432,43 +434,62 @@ class _RoundScreenState extends State<RoundScreen> {
             .id,
       },
     };
+    // Reserve this slot before the first await, so rapid taps cannot create
+    // another requestId while the first intent is being persisted.
+    setState(() => _pendingMutation = operation);
+    final save = _mutationStore.save(_mutationKey, operation);
+    _pendingSave = save;
     try {
-      await _mutationStore.save(_mutationKey, operation);
-      if (mounted) setState(() => _pendingMutation = operation);
-      await _sendPendingMutation();
-    } catch (_) {
-      // The betting table reports the failure. Do not duplicate it as a red
-      // page-level error (the pending request is still shown separately).
-      rethrow;
+      await save;
+    } catch (error) {
+      if (mounted) setState(() => _pendingMutation = null);
+      throw PendingMutationNotSavedException(
+        'Không lưu được yêu cầu cược; chưa gửi lên máy chủ: $error',
+      );
+    } finally {
+      if (identical(_pendingSave, save)) _pendingSave = null;
     }
+    await _sendPendingMutation();
+  }
+
+  Future<void> _clearPendingMutation(Map<String, dynamic> operation) async {
+    final requestId = (operation['data'] as Map)['requestId'] as String;
+    final cleared = await _mutationStore.clear(
+      _mutationKey,
+      requestId: requestId,
+    );
+    final remaining = cleared ? null : await _mutationStore.load(_mutationKey);
+    if (mounted) setState(() => _pendingMutation = remaining);
   }
 
   Future<void> _sendPendingMutation() async {
+    final save = _pendingSave;
+    if (save != null) await save;
     final operation = _pendingMutation;
     if (operation == null) return;
-    try {
-      await call(
-        operation['name'] as String,
-        Map<String, dynamic>.from(operation['data'] as Map),
-        rethrowOnError: true,
-      );
-      await _mutationStore.clear(_mutationKey);
-      if (mounted) setState(() => _pendingMutation = null);
-    } on FirebaseFunctionsException catch (error) {
-      // A definitive rejection did not charge points; uncertain network results keep the same requestId.
-      if (const {
-        'invalid-argument',
-        'failed-precondition',
-        'permission-denied',
-        'unauthenticated',
-        'already-exists',
-        'not-found',
-      }.contains(error.code)) {
-        await _mutationStore.clear(_mutationKey);
-        if (mounted) setState(() => _pendingMutation = null);
+    await _mutationStore.sendSaved(_mutationKey, operation, () async {
+      try {
+        await call(
+          operation['name'] as String,
+          Map<String, dynamic>.from(operation['data'] as Map),
+          rethrowOnError: true,
+        );
+        await _clearPendingMutation(operation);
+      } on FirebaseFunctionsException catch (error) {
+        // Definitive rejection did not charge points; uncertain results keep the ID.
+        if (const {
+          'invalid-argument',
+          'failed-precondition',
+          'permission-denied',
+          'unauthenticated',
+          'already-exists',
+          'not-found',
+        }.contains(error.code)) {
+          await _clearPendingMutation(operation);
+        }
+        rethrow;
       }
-      rethrow;
-    }
+    });
   }
 
   Future<void> call(
@@ -819,53 +840,6 @@ class _RoundScreenState extends State<RoundScreen> {
                   ]
                 : null,
           ),
-    bottomNavigationBar:
-        !widget.isAdmin &&
-            (widget.game.id == 'tai_xiu' || widget.game.id == 'xoc_xoc')
-        ? NavigationBar(
-            backgroundColor: const Color(0xff0b0e14),
-            indicatorColor: const Color(0x33ffc174),
-            selectedIndex: gameNavIndex,
-            onDestinationSelected: (index) {
-              if (index == 0) {
-                Navigator.of(context).maybePop();
-                return;
-              }
-              setState(() => gameNavIndex = index);
-              if (index != 1) {
-                final labels = ['', '', 'Cầu Road', 'VIP Vault', 'Rank'];
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      index == 2
-                          ? 'Lịch sử phiên nằm bên dưới bàn chơi.'
-                          : '${labels[index]} đang ở chế độ giao diện.',
-                    ),
-                  ),
-                );
-              }
-            },
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.casino), label: 'Lobby'),
-              NavigationDestination(
-                icon: Icon(Icons.play_circle),
-                label: 'Arena',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.analytics),
-                label: 'Cầu Road',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.military_tech),
-                label: 'VIP Vault',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.admin_panel_settings),
-                label: 'Rank',
-              ),
-            ],
-          )
-        : null,
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 740),

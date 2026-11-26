@@ -28,9 +28,9 @@ class AccountSettingsScreen extends StatefulWidget {
 }
 
 class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
-  static const _avatarUrl =
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuCY2Df80ZIpzz0qMxVdo10dpE0v14GuiLqyaW7k5ADkO3Xq2mPeA9p173NCtVsSKRmnBt05g8ZRMhhU1fVSkQuGsyIMWyXPZv__iSo373ChbE8ylxc-Sm75Tzs4F0DmnKyvL6xWG_kE6tESvOlv5SNhqoG3DBe1DNvPgCzZpAGMneiTlGwYutvT_rmpIuAYIWAdogI8LpJD3oAjdFJWw2BcT-qQ7Wo3hRw_zZn5_Jpn';
-
+  bool _privacyLoaded = false;
+  bool _privacyLoadFailed = false;
+  bool _savingPreference = false;
   final Map<String, bool> _switches = {
     'twoFactor': false,
     'hideBalance': true,
@@ -47,20 +47,24 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   }
 
   Future<void> _loadPrivacyPreferences() async {
+    setState(() => _privacyLoadFailed = false);
     try {
       final snapshot = await FirebaseFirestore.instance
           .doc('users/${widget.user.uid}')
           .get();
       final preferences = snapshot.data()?['preferences'];
-      if (!mounted || preferences is! Map) return;
+      if (!mounted) return;
       setState(() {
-        for (final key in ['hideBalance', 'hideLeaderboard']) {
-          final value = preferences[key];
-          if (value is bool) _switches[key] = value;
+        if (preferences is Map) {
+          for (final key in ['hideBalance', 'hideLeaderboard']) {
+            final value = preferences[key];
+            if (value is bool) _switches[key] = value;
+          }
         }
+        _privacyLoaded = true;
       });
     } catch (_) {
-      // Keep safe defaults if the profile cannot be loaded.
+      if (mounted) setState(() => _privacyLoadFailed = true);
     }
   }
 
@@ -105,9 +109,13 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       await _showNotConfigured('Tuỳ chọn này');
       return;
     }
+    if (!_privacyLoaded || _savingPreference) return;
     final previous = _switches[key] ?? false;
     final next = !previous;
-    setState(() => _switches[key] = next);
+    setState(() {
+      _savingPreference = true;
+      _switches[key] = next;
+    });
     try {
       await FirebaseFunctions.instanceFor(
         region: 'asia-southeast1',
@@ -122,6 +130,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       if (!mounted) return;
       setState(() => _switches[key] = previous);
       _message('Không lưu được tuỳ chọn: $error');
+    } finally {
+      if (mounted) setState(() => _savingPreference = false);
     }
   }
 
@@ -201,23 +211,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       children: [
         Stack(
           children: [
-            ClipOval(
-              child: Image.network(
-                _avatarUrl,
-                width: 56,
-                height: 56,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stack) => Container(
-                  width: 56,
-                  height: 56,
-                  color: _settingsSurface,
-                  child: const Icon(
-                    Icons.person,
-                    color: _settingsGold,
-                    size: 30,
-                  ),
-                ),
-              ),
+            const CircleAvatar(
+              radius: 28,
+              backgroundColor: _settingsSurface,
+              child: Icon(Icons.person, color: _settingsGold, size: 30),
             ),
             Positioned(
               right: 0,
@@ -721,7 +718,18 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   Widget _buildPrivacySection() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _sectionTitle(Icons.visibility_off, 'Quyền Riêng Tư Sảnh Cược'),
+      _sectionTitle(Icons.visibility_off, 'Quyền Riêng Tư'),
+      if (!_privacyLoaded) ...[
+        const SizedBox(height: 8),
+        if (_privacyLoadFailed)
+          TextButton.icon(
+            onPressed: _loadPrivacyPreferences,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Không tải được cài đặt riêng tư • Thử lại'),
+          )
+        else
+          const LinearProgressIndicator(),
+      ],
       const SizedBox(height: 9),
       Container(
         decoration: BoxDecoration(
@@ -740,15 +748,15 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           children: [
             _settingsRow(
               icon: Icons.account_balance_wallet,
-              title: 'Ẩn số dư trên bàn',
-              subtitle: 'Tùy chọn giao diện • chưa đồng bộ',
+              title: 'Ẩn số dư trong hồ sơ',
+              subtitle: 'Sảnh và bàn cược vẫn hiển thị số dư',
               switchKey: 'hideBalance',
             ),
             _separator(),
             _settingsRow(
               icon: Icons.leaderboard,
               title: 'Ẩn trên bảng xếp hạng',
-              subtitle: 'Cài đặt riêng tư chưa được kết nối',
+              subtitle: 'Ẩn với người chơi; quản trị vẫn có thể xem',
               switchKey: 'hideLeaderboard',
               alternate: true,
             ),
@@ -818,12 +826,20 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
 
   Widget _buildSwitch(String key) {
     final enabled = _switches[key] ?? false;
+    final available =
+        (key != 'hideBalance' && key != 'hideLeaderboard') ||
+        (_privacyLoaded && !_savingPreference);
     return Semantics(
       button: true,
+      enabled: available,
       toggled: enabled,
-      label: 'Bật hoặc tắt cài đặt demo',
+      label: key == 'hideBalance'
+          ? 'Ẩn số dư trong hồ sơ'
+          : key == 'hideLeaderboard'
+          ? 'Ẩn trên bảng xếp hạng'
+          : 'Cài đặt demo',
       child: GestureDetector(
-        onTap: () => _toggle(key),
+        onTap: available ? () => _toggle(key) : null,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           width: 48,
@@ -983,7 +999,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         SizedBox(width: 10),
         Expanded(
           child: Text(
-            'Tài Xỉu PRM393 chỉ dùng điểm VNĐ mô phỏng để thực hành. Các công tắc cài đặt chỉ lưu tạm trên màn hình này; không cấu hình 2FA, sinh trắc học hay dịch vụ thanh toán.',
+            'Tài Xỉu PRM393 chỉ dùng điểm VNĐ mô phỏng để thực hành. Tùy chọn ẩn số dư hồ sơ và ẩn khỏi bảng xếp hạng được lưu vào tài khoản; 2FA, sinh trắc học và dịch vụ thanh toán chưa được cấu hình.',
             style: TextStyle(color: _settingsMuted, fontSize: 11, height: 1.45),
           ),
         ),

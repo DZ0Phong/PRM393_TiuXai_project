@@ -47,6 +47,7 @@ class _PlayerManagementScreenState extends State<PlayerManagementScreen> {
   bool _loadingPending = true;
   bool _loadingMore = false;
   bool _lookingUp = false;
+  int _lookupVersion = 0;
   bool _busy = false;
   bool _hasMore = true;
   String? _message;
@@ -94,13 +95,16 @@ class _PlayerManagementScreenState extends State<PlayerManagementScreen> {
   Future<void> _lookupUid() async {
     final uid = _search.text.trim();
     if (uid.isEmpty || _lookingUp) return;
+    final version = ++_lookupVersion;
     setState(() {
       _lookingUp = true;
+      _selectedUid = null;
+      _selectedUser = null;
       _message = null;
     });
     try {
       final player = await _repository.getByUid(uid);
-      if (!mounted) return;
+      if (!mounted || version != _lookupVersion) return;
       if (player == null) {
         setState(() => _message = 'Không tìm thấy người chơi với UID này.');
       } else {
@@ -111,7 +115,7 @@ class _PlayerManagementScreenState extends State<PlayerManagementScreen> {
         });
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && version == _lookupVersion) {
         setState(() => _message = 'Không tìm được người chơi: $error');
       }
     } finally {
@@ -170,6 +174,7 @@ class _PlayerManagementScreenState extends State<PlayerManagementScreen> {
   }
 
   void _select(String uid, Map<String, dynamic> data) {
+    _lookupVersion++;
     setState(() {
       _selectedUid = uid;
       _selectedUser = data;
@@ -181,7 +186,7 @@ class _PlayerManagementScreenState extends State<PlayerManagementScreen> {
     final uid = _selectedUid;
     if (uid == null) return;
     final player = await _repository.getByUid(uid);
-    if (mounted && player != null) {
+    if (mounted && _selectedUid == uid && player != null) {
       setState(() => _selectedUser = player.data);
     }
   }

@@ -602,32 +602,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     ),
   );
 
-  Widget _buildBadges() => const Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Icon(Icons.verified, color: _mint, size: 15),
-      SizedBox(width: 4),
-      Text(
-        'Bảo chứng SSL 256-bit',
-        style: TextStyle(
-          color: _muted,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      SizedBox(width: 12),
-      CircleAvatar(radius: 2, backgroundColor: Color(0xff534434)),
-      SizedBox(width: 12),
-      Icon(Icons.military_tech, color: _gold, size: 15),
-      SizedBox(width: 4),
-      Text(
-        'Tiêu chuẩn VIP Macao',
-        style: TextStyle(
-          color: _muted,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    ],
+  Widget _buildBadges() => const Text(
+    'Không chia sẻ mật khẩu hoặc mã xác minh với người khác.',
+    textAlign: TextAlign.center,
+    style: TextStyle(color: _muted, fontSize: 10),
   );
 }

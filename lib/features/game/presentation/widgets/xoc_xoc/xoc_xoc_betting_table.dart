@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/bet_failure_notice.dart';
 import '../../../../../core/currency_format.dart';
+import '../../../../../core/pending_mutation.dart';
 import '../game_win_effect.dart';
 
 /// Xóc Xóc play screen. Bets and outcomes remain server-authoritative.
@@ -97,7 +98,8 @@ class _XocXocBettingTableState extends State<XocXocBettingTable> {
       displayBalance != null &&
       widget.status == 'open' &&
       widget.secondsLeft > 0 &&
-      !sending;
+      !sending &&
+      awaitingBets == null;
 
   @override
   void initState() {
@@ -113,6 +115,7 @@ class _XocXocBettingTableState extends State<XocXocBettingTable> {
     super.didUpdateWidget(oldWidget);
     if (widget.balance != null) lastKnownBalance = widget.balance;
     if (oldWidget.roundId != widget.roundId) {
+      lastKnownBalance = widget.balance;
       optimisticBalance = null;
       acknowledgedBets.clear();
       awaitingBets = null;
@@ -122,7 +125,6 @@ class _XocXocBettingTableState extends State<XocXocBettingTable> {
       allInSelected = false;
       sending = false;
     } else if (awaitingBets != null &&
-        !sending &&
         awaitingBets!.entries.every(
           (entry) =>
               (widget.confirmedBets[entry.key] ?? 0) >=
@@ -204,17 +206,18 @@ class _XocXocBettingTableState extends State<XocXocBettingTable> {
       });
     } catch (error) {
       if (mounted && widget.roundId == roundId) {
-        // An uncertain response keeps its requestId in PendingMutationStore;
-        // a later server snapshot clears the draft without sending it twice.
-        if (error is! FirebaseFunctionsException ||
-            const {
-              'invalid-argument',
-              'failed-precondition',
-              'permission-denied',
-              'unauthenticated',
-              'already-exists',
-              'not-found',
-            }.contains(error.code)) {
+        // Only a definite rejection frees the draft for a new request.
+        // Uncertain results retain the parent's requestId for a safe retry.
+        if (error is PendingMutationNotSavedException ||
+            (error is FirebaseFunctionsException &&
+                const {
+                  'invalid-argument',
+                  'failed-precondition',
+                  'permission-denied',
+                  'unauthenticated',
+                  'already-exists',
+                  'not-found',
+                }.contains(error.code))) {
           setState(() {
             awaitingBets = null;
             awaitingBaseline = null;
@@ -256,9 +259,14 @@ class _XocXocBettingTableState extends State<XocXocBettingTable> {
           _chipSelector(),
           const SizedBox(height: 8),
           _confirmButton(),
+          if (awaitingBets != null && !sending)
+            const Text(
+              'Cược chưa xác nhận; hãy thử lại yêu cầu đang chờ, không gửi cược mới.',
+              style: TextStyle(color: gold),
+            ),
           if (total > 0)
             TextButton(
-              onPressed: sending
+              onPressed: sending || awaitingBets != null
                   ? null
                   : () => setState(() => bets.updateAll((_, _) => 0)),
               child: const Text('Xóa cược chưa gửi'),

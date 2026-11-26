@@ -76,6 +76,16 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
   Offset lidOpenOffset = const Offset(0, -210);
   int previousTai = 0;
   int previousXiu = 0;
+  int? optimisticBalance;
+  int acknowledgedAmount = 0;
+  String? acknowledgedSide;
+  int get availableBalance =>
+      optimisticBalance == null || widget.balance < optimisticBalance!
+      ? widget.balance
+      : optimisticBalance!;
+  int get confirmedTotal => widget.confirmedAmount > acknowledgedAmount
+      ? widget.confirmedAmount
+      : acknowledgedAmount;
   final chatInput = TextEditingController();
   final chatLines = <(String, String)>[
     ('sihdhdhdid', 'húp tài'),
@@ -106,6 +116,10 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
       xiu = 0;
       previousTai = 0;
       previousXiu = 0;
+      optimisticBalance = null;
+      acknowledgedAmount = 0;
+      acknowledgedSide = null;
+      sending = false;
       allInSelected = false;
       selectedChip = null;
       lidOpen = false;
@@ -114,6 +128,10 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
       lidDragStart = Offset.zero;
       lidDragOffset = Offset.zero;
       lidOpenOffset = const Offset(0, -210);
+    } else if (widget.confirmedAmount >= acknowledgedAmount &&
+        widget.balance != oldWidget.balance) {
+      // Release the local reserve only when both the bet and wallet snapshots caught up.
+      optimisticBalance = null;
     }
     if (oldWidget.status == 'open' && widget.status != 'open') {
       selectedChip = null;
@@ -136,14 +154,14 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
 
   int get _draftTotal => tai + xiu;
   int get _remainingRoundLimit =>
-      (1000000 - widget.confirmedAmount - _draftTotal).clamp(0, 1000000);
+      (1000000 - confirmedTotal - _draftTotal).clamp(0, 1000000);
   int get _allInAmount => validAllInStake(
-    (widget.balance - _draftTotal).clamp(0, 1000000),
+    (availableBalance - _draftTotal).clamp(0, 1000000),
     _remainingRoundLimit,
   );
 
-  String? get _activeSide => widget.confirmedAmount > 0
-      ? widget.confirmedSide
+  String? get _activeSide => confirmedTotal > 0
+      ? (widget.confirmedSide ?? acknowledgedSide)
       : tai > 0
       ? 'tai'
       : xiu > 0
@@ -162,7 +180,7 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
     }
     if (amount < 1000 ||
         amount % 100 != 0 ||
-        amount > widget.balance - _draftTotal ||
+        amount > availableBalance - _draftTotal ||
         amount > _remainingRoundLimit) {
       _info('Mỗi phiên tối đa 1.000.000 VNĐ và không vượt số dư.');
       return;
@@ -178,8 +196,8 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
   }
 
   void _repeatDraft() {
-    final side = widget.confirmedAmount > 0
-        ? widget.confirmedSide
+    final side = confirmedTotal > 0
+        ? (widget.confirmedSide ?? acknowledgedSide)
         : previousTai > 0
         ? 'tai'
         : previousXiu > 0
@@ -193,8 +211,8 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
     final amount = side == 'tai' ? previousTai : previousXiu;
     final safeAmount = amount.clamp(
       0,
-      widget.balance < _remainingRoundLimit
-          ? widget.balance
+      availableBalance < _remainingRoundLimit
+          ? availableBalance
           : _remainingRoundLimit,
     );
     setState(() {
@@ -214,8 +232,7 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
     if (side == null) return;
     final current = side == 'tai' ? tai : xiu;
     final doubled = current * 2;
-    if (doubled > widget.balance ||
-        doubled > 1000000 - widget.confirmedAmount) {
+    if (doubled > availableBalance || doubled > 1000000 - confirmedTotal) {
       _info('Gấp đôi sẽ vượt số dư hoặc giới hạn 1.000.000 VNĐ/phiên.');
       return;
     }
@@ -254,16 +271,23 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
       return;
     }
     if ((_activeSide != null && _activeSide != side) ||
-        amount > widget.balance ||
-        amount + widget.confirmedAmount > 1000000) {
+        amount > availableBalance ||
+        amount + confirmedTotal > 1000000) {
       _info('Cửa cược hoặc tổng tiền không còn hợp lệ với số dư phiên này.');
       return;
     }
+    final roundId = widget.roundId;
+    final balanceBefore = availableBalance;
+    final confirmedBefore = confirmedTotal;
+    final placeBet = widget.onPlaceBet;
     setState(() => sending = true);
     try {
-      await widget.onPlaceBet(side, amount);
-      if (!mounted) return;
+      await placeBet(side, amount);
+      if (!mounted || widget.roundId != roundId) return;
       setState(() {
+        optimisticBalance = balanceBefore - amount;
+        acknowledgedAmount = confirmedBefore + amount;
+        acknowledgedSide = side;
         if (side == 'tai') {
           previousTai = tai;
           tai = 0;
@@ -274,7 +298,7 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
         }
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && widget.roundId == roundId) {
         _info(
           error is FirebaseFunctionsException
               ? (error.message ?? 'Máy chủ không nhận cược.')
@@ -282,7 +306,9 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
         );
       }
     } finally {
-      if (mounted) setState(() => sending = false);
+      if (mounted && widget.roundId == roundId) {
+        setState(() => sending = false);
+      }
     }
   }
 
@@ -498,7 +524,7 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          'Số dư: ${format(widget.balance)} VNĐ',
+                          'Số dư: ${format(availableBalance)} VNĐ',
                           style: const TextStyle(
                             color: Color(0xffffc174),
                             fontWeight: FontWeight.w600,
@@ -548,7 +574,7 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
                               onSelected:
                                   active &&
                                       chip <= _remainingRoundLimit &&
-                                      chip <= widget.balance - _draftTotal
+                                      chip <= availableBalance - _draftTotal
                                   ? (_) => setState(() {
                                       selectedChip = chip;
                                       allInSelected = false;
@@ -560,7 +586,7 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
                                 color: selectedChip == chip
                                     ? const Color(0xff2a1700)
                                     : chip > _remainingRoundLimit ||
-                                          chip > widget.balance - _draftTotal
+                                          chip > availableBalance - _draftTotal
                                     ? const Color(0xff777777)
                                     : const Color(0xffe1e2eb),
                                 fontWeight: FontWeight.bold,
@@ -738,12 +764,10 @@ class _TaiXiuBettingTableState extends State<TaiXiuBettingTable> {
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(20),
       border: Border.all(color: const Color(0xff534434)),
-      image: const DecorationImage(
-        image: NetworkImage(
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuB2n4Qkr5PVh6Ew4LvYU6D4rBgmlwrZFjEVItJqj0S9XOzrMvtYsv-6JJ3Nds64wR_85s488qA4K3bagYwpijiw9QiHRjgfToBYuvZo9Z5lhAVlcPnVXEs8_DDT8gdBxTYao5eiO4zUDNpBAKe_5VNBVBive1iId3RHgjLXj7Nsys-ZUS7JBiu8vE0nvFAvVoSo8J68k_DuNHUWM2xx3ERA-U9np7D3XOfBBp1XVfw',
-        ),
-        fit: BoxFit.cover,
-        colorFilter: ColorFilter.mode(Color(0xb3000000), BlendMode.darken),
+      gradient: const LinearGradient(
+        colors: [Color(0xff272a31), Color(0xff0b0e14)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
       ),
     ),
     child: Column(

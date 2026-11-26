@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 // ignore: depend_on_referenced_packages
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tai_xiu_realtime/features/game/presentation/widgets/xoc_xoc/xoc_xoc_betting_table.dart';
+import 'package:tai_xiu_realtime/core/pending_mutation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -181,13 +183,39 @@ void main() {
       expect(calls.length, 2);
     },
   );
-  testWidgets('local send failure releases optimistic reserve for a retry', (
+  testWidgets('local persistence failure releases draft for a retry', (
+    tester,
+  ) async {
+    var attempts = 0;
+    Future<void> place(Map<String, int> stakes) async {
+      attempts++;
+      if (attempts == 1) {
+        throw const PendingMutationNotSavedException('Không lưu được');
+      }
+    }
+
+    await showTable(tester, onPlaceBets: place);
+    await tapGate(tester, 'CHẴN');
+    await confirm(tester);
+    await tester.pump();
+    expect(find.text('Chưa gửi: 10.000 VNĐ'), findsOneWidget);
+    await confirm(tester);
+    expect(attempts, 2);
+    expect(find.text('Đã cược: 10.000 VNĐ'), findsOneWidget);
+  });
+
+  testWidgets('definite rejection releases optimistic reserve for a retry', (
     tester,
   ) async {
     final calls = <Map<String, int>>[];
     Future<void> place(Map<String, int> stakes) async {
       calls.add(Map.of(stakes));
-      if (calls.length == 1) throw StateError('local failure');
+      if (calls.length == 1) {
+        throw FirebaseFunctionsException(
+          code: 'invalid-argument',
+          message: 'Invalid stake',
+        );
+      }
     }
 
     await showTable(tester, onPlaceBets: place);
@@ -203,6 +231,42 @@ void main() {
     ]);
     expect(find.text('Đã cược: 10.000 VNĐ'), findsOneWidget);
   });
+
+  testWidgets(
+    'uncertain response cannot submit a fresh request while awaiting receipt',
+    (tester) async {
+      var calls = 0;
+      Future<void> place(Map<String, int> stakes) async {
+        calls++;
+        throw FirebaseFunctionsException(
+          code: 'unavailable',
+          message: 'Network timeout',
+        );
+      }
+
+      await showTable(tester, onPlaceBets: place);
+      await tapGate(tester, 'CHẴN');
+      await confirm(tester);
+      await tester.pump();
+      expect(calls, 1);
+      expect(find.textContaining('Cược chưa xác nhận;'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      expect(find.text('Xóa cược chưa gửi'), findsOneWidget);
+      await showTable(
+        tester,
+        onPlaceBets: place,
+        balance: 40000,
+        confirmedBets: const {'chan': 10000},
+      );
+      expect(find.textContaining('Cược chưa xác nhận;'), findsNothing);
+      expect(find.textContaining('Chưa gửi:'), findsNothing);
+      expect(find.text('Đã cược: 10.000 VNĐ'), findsOneWidget);
+      expect(calls, 1);
+    },
+  );
 
   testWidgets('settlement wallet replaces the optimistic debit', (
     tester,

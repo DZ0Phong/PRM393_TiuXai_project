@@ -1,6 +1,4 @@
 import 'package:tai_xiu_realtime/core/backend_functions.dart';
-import 'dart:async';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,6 +6,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../../core/app_text.dart';
 import '../../core/currency_format.dart';
+import '../cards/presentation/screens/card_table_screen.dart';
 import '../game/game_specs.dart';
 import '../leaderboard/leaderboard_screen.dart';
 import '../profile/profile_screen.dart';
@@ -33,30 +32,6 @@ class LobbyScreen extends StatefulWidget {
 class _LobbyState extends State<LobbyScreen> {
   late Future<bool> profile = _loadProfile();
   int selectedCategory = 0;
-  bool showWinToast = true;
-  Timer? toastTimer;
-  final jackpot = ValueNotifier<int>(3482910450);
-  Timer? jackpotTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    toastTimer = Timer(const Duration(seconds: 9), () {
-      if (mounted) setState(() => showWinToast = false);
-    });
-    jackpotTimer = Timer.periodic(const Duration(milliseconds: 1200), (_) {
-      jackpot.value += 120 + DateTime.now().millisecond % 850;
-    });
-  }
-
-  @override
-  void dispose() {
-    toastTimer?.cancel();
-    jackpotTimer?.cancel();
-    jackpot.dispose();
-    super.dispose();
-  }
-
   Future<bool> _loadProfile() async {
     final token = await widget.user.getIdTokenResult();
     await widget.functions.gameCallable('ensureProfile').call();
@@ -82,11 +57,11 @@ class _LobbyState extends State<LobbyScreen> {
   }
 
   void _openCategory(int category, bool isAdmin) {
+    setState(() => selectedCategory = category);
     if (category >= 4) {
-      _showComingSoon();
+      _openCardGame(category == 4 ? 'poker' : 'ba_cay', isAdmin);
       return;
     }
-    setState(() => selectedCategory = category);
     if (category == 0) return;
     const roundIds = {1: 'tai_xiu', 2: 'bau_cua', 3: 'xoc_xoc'};
     if (category <= 3) {
@@ -100,16 +75,11 @@ class _LobbyState extends State<LobbyScreen> {
     }
   }
 
-  void _showComingSoon() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Coming soon')));
-  }
-
-  void _showUnavailableNav() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Mục này chưa có chức năng trong phiên bản mô phỏng.'),
+  void _openCardGame(String game, bool isAdmin) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            CardTableScreen(uid: widget.user.uid, isAdmin: isAdmin, game: game),
       ),
     );
   }
@@ -286,34 +256,16 @@ class _LobbyState extends State<LobbyScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.military_tech, color: Color(0xffffc174)),
-                          SizedBox(width: 8),
-                          Text(
-                            'HŨ TÀI XỈU HOÀNG GIA',
-                            style: TextStyle(
-                              color: Color(0xffffc174),
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      ValueListenableBuilder<int>(
-                        valueListenable: jackpot,
-                        builder: (context, value, _) => Text(
-                          formatCurrencyAmount(value),
-                          style: const TextStyle(
-                            color: Color(0xffffc174),
-                            fontSize: 25,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      const Text(
+                        '5 TRÒ CHƠI • ĐIỂM ẢO',
+                        style: TextStyle(
+                          color: Color(0xffffc174),
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                      const SizedBox(height: 4),
                       const Text(
-                        'VNĐ mô phỏng • điểm dùng trong trò chơi, không quy đổi',
+                        'Tạo bàn hoặc vào phòng để chơi cùng bạn bè. Không có tiền thật, nạp/rút hay giải thưởng.',
                         style: TextStyle(
                           color: Color(0xffd8c3ad),
                           fontSize: 12,
@@ -327,15 +279,10 @@ class _LobbyState extends State<LobbyScreen> {
                   height: 110,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    image: const DecorationImage(
-                      image: NetworkImage(
-                        'https://lh3.googleusercontent.com/aida-public/AB6AXuCpX6zhnMD36EwXDntDw0lb0IMlwraZMPVr26VJS6kP_x3ySAOIgvInyCD1ZS31Mz9Sc5vledwJdp5eGc7s2ApEHJt8_NMWItgV8M_YRc_9TugPMgQmzTLUTcL8a6_WIWxDJY_OFPIz9lgxbS2geVKhOR3tFrVTLv5ebiz_nIMSrZViTcz1PxcSyBCwxogn6giTK8P5BB4cywADVvNHfnQxLzMfwW1Z8mf-z1dv4sM',
-                      ),
-                      fit: BoxFit.cover,
-                      colorFilter: ColorFilter.mode(
-                        Colors.black54,
-                        BlendMode.darken,
-                      ),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xff30333a), Color(0xff10131a)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
                   ),
                   child: const Padding(
@@ -345,14 +292,14 @@ class _LobbyState extends State<LobbyScreen> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         Text(
-                          'ĐẠI TIỆC VIP',
+                          'CHƠI CÙNG BẠN BÈ',
                           style: TextStyle(
                             color: Color(0xffffc174),
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
-                          'Sự kiện mô phỏng • chơi bằng VNĐ mô phỏng',
+                          'Chọn trò chơi, tham gia phiên hoặc tạo bàn mới',
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -465,84 +412,20 @@ class _LobbyState extends State<LobbyScreen> {
                     ),
                     _LobbySmallCard(
                       title: 'Poker',
-                      subtitle: 'Coming soon',
+                      subtitle: 'Texas Hold’em • 2–6 ghế',
                       image: '',
                       icon: Icons.style,
-                      onPlay: _showComingSoon,
+                      onPlay: () => _openCardGame('poker', isAdmin),
                     ),
                     _LobbySmallCard(
                       title: 'Ba Cây',
-                      subtitle: 'Coming soon',
+                      subtitle: '36 lá • 2–6 ghế',
                       image: '',
                       icon: Icons.style_outlined,
-                      onPlay: _showComingSoon,
+                      onPlay: () => _openCardGame('ba_cay', isAdmin),
                     ),
                   ],
                 ),
-                if (showWinToast) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xff191c22),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xffffc174),
-                        width: 1.5,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x55f59e0b), blurRadius: 20),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.monetization_on,
-                          color: Color(0xffffc174),
-                          size: 36,
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'CHIẾN THẮNG LỚN!',
-                                style: TextStyle(
-                                  color: Color(0xffe1e2eb),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                'Thông báo minh họa từ giao diện mẫu',
-                                style: TextStyle(
-                                  color: Color(0xffd8c3ad),
-                                  fontSize: 11,
-                                ),
-                              ),
-                              Text(
-                                '+36.800.000đ',
-                                style: TextStyle(
-                                  color: Color(0xffffc174),
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 18,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Đóng thông báo',
-                          onPressed: () => setState(() => showWinToast = false),
-                          icon: const Icon(
-                            Icons.close,
-                            color: Color(0xffd8c3ad),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
@@ -578,21 +461,7 @@ class _LobbyState extends State<LobbyScreen> {
               selected: true,
               onTap: () {},
             ),
-            _navButton(
-              Icons.account_balance_wallet,
-              'Nạp Rút',
-              onTap: _showUnavailableNav,
-            ),
-            _navButton(
-              Icons.card_giftcard,
-              'Sự Kiện',
-              onTap: _showUnavailableNav,
-            ),
-            _navButton(
-              Icons.workspace_premium,
-              'VIP Club',
-              onTap: _showUnavailableNav,
-            ),
+            _navButton(Icons.leaderboard, 'Xếp Hạng', onTap: _showLeaderboard),
             _navButton(
               Icons.manage_accounts,
               'Cá Nhân',

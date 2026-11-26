@@ -268,9 +268,10 @@ async function placeBets(req, batch) {
       throw new HttpsError('invalid-argument', 'Cược không hợp lệ');
     if (existing.exists) {
       const old = existing.data();
-      if (batch ? !old.stakes || Object.keys(old.stakes).length !== entries.length ||
-          entries.some(([side, stake]) => old.stakes[side] !== stake) :
-          old.side !== entries[0][0] || old.stake !== amount)
+      if (old.roundId !== roundId || (batch
+        ? !old.stakes || Object.keys(old.stakes).length !== entries.length ||
+          entries.some(([side, stake]) => old.stakes[side] !== stake)
+        : old.side !== entries[0][0] || old.stake !== amount))
         throw new HttpsError('already-exists', 'requestId đã dùng với cược khác');
       return old.acceptedBet || b.data(); // Legacy operations predate immutable receipts.
     }
@@ -320,7 +321,10 @@ exports.refundMyBet = call(async (req) => {
       tx.get(ref), tx.get(user), tx.get(bet), tx.get(op),
     ]);
     active(wallet);
-    if (existingOp.exists) return existingOp.data();
+    if (existingOp.exists) {
+      if (existingOp.data().roundId !== roundId) throw new HttpsError('already-exists', 'requestId đã dùng cho phiên khác');
+      return existingOp.data();
+    }
     if (!round.exists || round.data().game !== 'bau_cua') fail('Không có phiên Bầu Cua');
     if (round.data().status !== 'open' || round.data().closesAt.toMillis() <= Date.now())
       fail('Chỉ hoàn cược khi phiên còn mở');

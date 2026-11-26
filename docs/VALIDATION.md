@@ -1,3 +1,14 @@
+# Rà soát ngày 27/11/2026
+
+- Đối chiếu mã client Flutter, Functions, rules, tài liệu và luồng CI. Đã loại bỏ số liệu jackpot/thắng cược/VIP/hotline giả ở sảnh và hồ sơ; đưa Poker và Ba Cây từ “Coming soon” tới màn bàn chơi thực tế. Các nút tính năng chưa triển khai không còn được quảng bá như dịch vụ đang hoạt động.
+- Cược phiên lưu `requestId` bền vững trước khi gửi; retry cùng ID được gom một lần và chỉ xóa bản ghi đúng ID. Xóc Xóc thả thao tác chờ khi lưu cục bộ thất bại; Tài Xỉu giữ số dư/hạn mức lạc quan đến khi snapshot máy chủ bắt kịp.
+- Backend ràng buộc `requestId` với `roundId` cho cược đơn, cược nhiều cửa và hoàn cược. Scheduler bàn chơi phân trang quá 50 bàn, không để một bàn lỗi chặn các bàn còn lại. Integration test chỉ chạy với Firestore Emulator để tránh ghi nhầm project thật.
+- Flutter analyze sạch; Flutter tests **61/61**; Functions unit tests **44/44**; Firebase Emulator integration tests **9/9** (Auth/Firestore/Functions). Web và Android debug build được chạy lại trước commit. Kết quả này không chứng minh toàn bộ hành vi trên thiết bị thật hoặc môi trường production.
+- `npm audit --omit=dev --audit-level=high` đạt ngưỡng CI nhưng còn **6 moderate, 1 low** ở dependency gián tiếp. Không ép nâng major `firebase-tools`/SDK để tránh phá emulator. Quét dev dependencies ghi nhận thêm cảnh báo high trong chuỗi công cụ test; cần cập nhật theo bản tương thích và kiểm thử lại.
+- Chưa deploy bản sửa backend lên VPS/Firebase production, chưa phát hành APK ký mới; push GitHub chỉ cập nhật mã nguồn và CI. Cần kiểm thử lại login, các ván đồng thời, quyền admin, reconnect và release signing trên môi trường thật trước khi phát APK lớp dùng.
+
+---
+
 # Trạng thái kiểm thử — 01/11/2026
 
 - `npm --prefix functions test`: 36 unit tests cho 3 trò phiên, evaluator và engine Poker/Ba Cây (2–6 ghế, all-in, side-pot, bot, dữ liệu công khai/riêng; thêm 500 ván Poker seed cố định kiểm lượt hợp lệ và bảo toàn điểm).

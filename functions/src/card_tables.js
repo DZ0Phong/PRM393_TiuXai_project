@@ -297,32 +297,37 @@ function register({db, call, admin}) {
     }),
     // Scheduler invokes this without a player identity. It uses the same engine action validation.
     tickCardTables: async () => {
-      const playing = await db.collection('cardTables').where('status', '==', 'playing').where('turnDeadline', '<=', now()).limit(50).get();
-      for (const table of playing.docs) {
-        if (table.data().turnDeadline?.toMillis() > Date.now()) continue;
-        const secret = db.doc(`cardSecrets/${table.id}`);
-        await db.runTransaction(async (tx) => {
-          const [fresh, hidden] = await Promise.all([tx.get(table.ref), tx.get(secret)]);
-          if (!fresh.exists || fresh.data().status !== 'playing' || fresh.data().turnDeadline?.toMillis() > Date.now()) return;
-          let state = hidden.data().state;
-          if (configuration(fresh.data(), hidden.data()).botUids.includes(state.turnUid)) state = botActions(state, configuration(fresh.data(), hidden.data()).botUids, fresh.data().stake);
-          else {
-            const type = poker.canCheck(state, state.turnUid) ? 'check' : 'fold';
-            state = poker.act(state, state.turnUid, {type}, fresh.data().stake);
-            if (state.phase === 'showdown') state = poker.settle(state);
-            state = botActions(state, configuration(fresh.data(), hidden.data()).botUids, fresh.data().stake);
-          }
-          state.game = fresh.data().game; state.stake = fresh.data().stake;
-          let wallets;
-          if (state.phase === 'settled') {
-            wallets = new Map();
-            for (const seat of state.seats) wallets.set(seat.uid, await tx.get(db.doc(`users/${seat.uid}`)));
-          }
-          const publicData = view(state, fresh.data().seats);
-          if (state.phase === 'settled') writeSettlement(tx, table.id, state, wallets);
-          tx.update(secret, {state}); tx.update(table.ref, {...publicData, actionVersion: fresh.data().actionVersion + 1});
-          audit(tx, 'scheduler', 'TABLE_TIMEOUT', {tableId: table.id, status: publicData.status});
-        });
+      let query = db.collection('cardTables').where('status', '==', 'playing').where('turnDeadline', '<=', now()).orderBy('turnDeadline').limit(50);
+      while (true) {
+        const playing = await query.get();
+        for (const table of playing.docs) {
+          if (table.data().turnDeadline?.toMillis() > Date.now()) continue;
+          const secret = db.doc(`cardSecrets/${table.id}`);
+          await db.runTransaction(async (tx) => {
+            const [fresh, hidden] = await Promise.all([tx.get(table.ref), tx.get(secret)]);
+            if (!fresh.exists || fresh.data().status !== 'playing' || fresh.data().turnDeadline?.toMillis() > Date.now()) return;
+            let state = hidden.data().state;
+            if (configuration(fresh.data(), hidden.data()).botUids.includes(state.turnUid)) state = botActions(state, configuration(fresh.data(), hidden.data()).botUids, fresh.data().stake);
+            else {
+              const type = poker.canCheck(state, state.turnUid) ? 'check' : 'fold';
+              state = poker.act(state, state.turnUid, {type}, fresh.data().stake);
+              if (state.phase === 'showdown') state = poker.settle(state);
+              state = botActions(state, configuration(fresh.data(), hidden.data()).botUids, fresh.data().stake);
+            }
+            state.game = fresh.data().game; state.stake = fresh.data().stake;
+            let wallets;
+            if (state.phase === 'settled') {
+              wallets = new Map();
+              for (const seat of state.seats) wallets.set(seat.uid, await tx.get(db.doc(`users/${seat.uid}`)));
+            }
+            const publicData = view(state, fresh.data().seats);
+            if (state.phase === 'settled') writeSettlement(tx, table.id, state, wallets);
+            tx.update(secret, {state}); tx.update(table.ref, {...publicData, actionVersion: fresh.data().actionVersion + 1});
+            audit(tx, 'scheduler', 'TABLE_TIMEOUT', {tableId: table.id, status: publicData.status});
+          }).catch((cause) => console.error('Card timeout failed', table.id, cause));
+        }
+        if (playing.docs.length < 50) break;
+        query = query.startAfter(playing.docs[playing.docs.length - 1]);
       }
     },
   };

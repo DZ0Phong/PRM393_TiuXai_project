@@ -17,8 +17,8 @@ flutter analyze
 flutter test
 npm.cmd --prefix functions test
 npm.cmd --prefix functions run check
-node functions/node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --project demo-tai-xiu --only auth,firestore,functions "node --test --test-concurrency=1 functions/integration/emulator.test.js functions/integration/card_tables.test.js"
+node functions/node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --project demo-tai-xiu --only auth,firestore,functions "node --test --test-concurrency=1 functions/integration/emulator.test.js functions/integration/card_tables.test.js functions/integration/online_backend.test.js functions/integration/idempotency.test.js"
 flutter build apk --debug
 ```
 
-Bản release ký và backend live **chưa triển khai/kiểm thử thực tế**. Firebase CLI máy phát triển phải đăng nhập bằng tài khoản chủ nhóm; chọn đúng Firebase project, xác nhận Blaze/billing trước khi deploy Functions. Không đưa credential, keystore hay service account vào Git. Clone repo chạy được trên Emulator local nhưng chưa tự kết nối production.
+Backend live qua VPS và APK release v1.0.6 đã được triển khai/kiểm thử ở phạm vi nhóm nhỏ (xem `docs/VPS_ONLINE.md`), nhưng **chưa xác nhận đủ các bước 4–6 cho bản phát hành mới**. Chỉ dùng Firebase CLI với project thật khi cố ý cập nhật rules/indexes; Functions production cần Blaze/billing, không phải đường triển khai Spark + VPS. Không đưa credential, keystore hay service account vào Git. Debug mặc định dùng Emulator local; để chơi online phải build với `EMULATORS=false` và `BACKEND_URL` trỏ tới VPS HTTPS.

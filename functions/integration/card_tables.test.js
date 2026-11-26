@@ -30,7 +30,7 @@ test('card tables: private cards, 2–6 seats, bot, ledger, fixed-limit turns', 
     const baReq = {game: 'ba_cay', stake: 100, maxSeats: 6, requestId: 'bacay-create-001'};
     const {tableId: baId} = await a.call('createCardTable', baReq);
     assert.equal((await a.call('createCardTable', baReq)).tableId, baId);
-    assert.equal((await db.doc(`users/${a.user.uid}`).get()).data().balance, 9000);
+    assert.equal((await db.doc(`users/${a.user.uid}`).get()).data().balance, 99000);
     await assert.rejects(a.call('startCardHand', {tableId: baId}));
     await assert.rejects(a.call('configureCardBots', {tableId: baId, enabled: true, maxBots: 1}));
     await boss.call('configureCardBots', {tableId: baId, enabled: true, maxBots: 1});
@@ -62,7 +62,7 @@ test('card tables: private cards, 2–6 seats, bot, ledger, fixed-limit turns', 
     assert.ok(ba.seats.every(s => !Object.hasOwn(s, 'isBot')));
     assert.equal(ba.hands, undefined);
     assert.equal((await db.doc(`cardTables/${baId}/hands/${a.user.uid}`).get()).data().cards.length, 3);
-    assert.equal((await db.doc(`users/${a.user.uid}`).get()).data().balance + (await db.doc(`users/${baBot}`).get()).data().balance, 19998);
+    assert.equal((await db.doc(`users/${a.user.uid}`).get()).data().balance + (await db.doc(`users/${baBot}`).get()).data().balance, 109998);
     await assert.rejects(b.call('cardAction', {tableId: baId, type: 'bet', version: 1}));
     const {tableId: changingId} = await a.call('createCardTable', {game: 'poker', stake: 10, maxSeats: 3, requestId: 'bot-waiting-001'});
     await assert.rejects(b.call('configureCardBots', {tableId: changingId, enabled: true, maxBots: 2}));
@@ -198,7 +198,7 @@ test('card tables: private cards, 2–6 seats, bot, ledger, fixed-limit turns', 
     assert.equal(await previous(c.user.uid, ...multiBots), beforeMultiBot - 2);
     const ranking = await b.call('getLeaderboard');
     assert.equal(ranking.length, 4);
-    assert.ok(ranking.every(row => row.nickname.startsWith('Bạn ') && Number.isSafeInteger(row.balance)));
+    assert.ok(ranking.every(row => typeof row.nickname === 'string' && row.nickname.trim().length > 0 && Number.isSafeInteger(row.balance)));
 
     const botBalance = (await db.doc(`users/${baBot}`).get()).data().balance;
     const {tableId: poorId} = await a.call('createCardTable',
